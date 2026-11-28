@@ -1,0 +1,46 @@
+//@version=6
+indicator("SMA 20+70+200", overlay = true)
+
+// ── 설정 ──────────────────────────────────────────
+src      = input.source(close, "소스")
+len1     = input.int(20,  "단기 SMA", minval = 1, group = "기간")
+len2     = input.int(70,  "중기 SMA", minval = 1, group = "기간")
+len3     = input.int(200, "장기 SMA", minval = 1, group = "기간")
+
+col1     = input.color(color.new(#FFB300, 0), "단기 색상", group = "색상")
+col2     = input.color(color.new(#2962FF, 0), "중기 색상", group = "색상")
+col3     = input.color(color.new(#E91E63, 0), "장기 색상", group = "색상")
+
+showCross = input.bool(true,  "20/70 크로스 신호 표시", group = "신호")
+showBg    = input.bool(false, "정배열/역배열 배경 표시", group = "신호")
+
+// ── 계산 ──────────────────────────────────────────
+sma1 = ta.sma(src, len1)
+sma2 = ta.sma(src, len2)
+sma3 = ta.sma(src, len3)
+
+bullAlign = sma1 > sma2 and sma2 > sma3   // 정배열
+bearAlign = sma1 < sma2 and sma2 < sma3   // 역배열
+
+goldenCross = ta.crossover(sma1, sma2)
+deadCross   = ta.crossunder(sma1, sma2)
+
+// ── 표시 ──────────────────────────────────────────
+plot(sma1, "SMA 20",  col1, 1)
+plot(sma2, "SMA 70",  col2, 2)
+plot(sma3, "SMA 200", col3, 3)
+
+// 200 위에서의 골든크로스만 강조 (추세 필터)
+plotshape(showCross and goldenCross, "골든크로스", shape.triangleup, location.belowbar,
+     src > sma3 ? color.lime : color.new(color.lime, 60), size = size.small)
+plotshape(showCross and deadCross, "데드크로스", shape.triangledown, location.abovebar,
+     src < sma3 ? color.red : color.new(color.red, 60), size = size.small)
+
+bgcolor(showBg and bullAlign ? color.new(color.green, 90) :
+        showBg and bearAlign ? color.new(color.red, 90)   : na)
+
+// ── 알림 ──────────────────────────────────────────
+alertcondition(goldenCross, "20/70 골든크로스", "SMA 20이 SMA 70을 상향 돌파")
+alertcondition(deadCross,   "20/70 데드크로스", "SMA 20이 SMA 70을 하향 돌파")
+alertcondition(bullAlign and not bullAlign[1], "정배열 시작", "SMA 20 > 70 > 200 정배열 전환")
+alertcondition(bearAlign and not bearAlign[1], "역배열 시작", "SMA 20 < 70 < 200 역배열 전환")
