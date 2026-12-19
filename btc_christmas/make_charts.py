@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt, matplotlib.dates as mdates
 from matplotlib import font_manager as fm
 for f in glob.glob("/usr/share/fonts/truetype/nanum/*.ttf"): fm.fontManager.addfont(f)
 plt.rcParams.update({"font.family":"NanumGothic","axes.unicode_minus":False})
-RAW="/tmp/claude-0/s/777926776002/scratchpad/raw"; OUT="/home/user/sonamu13ho/btc_christmas"
+RAW="raw"; OUT="."  # raw = Binance BTCUSDT 1d/1h monthly CSV folder
 UP,DN,TXT,SUB,GRID="#ec4647","#257de0","#191919","#666666","#e6e6e6"
 def load(iv):
     fr=[]
