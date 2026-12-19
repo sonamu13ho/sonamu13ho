@@ -8,6 +8,9 @@ import pandas as pd
 
 DATA = sys.argv[1]
 OUT = sys.argv[2]
+# candle: 1분봉 양봉/음봉으로 매수·매도 추정 (파인스크립트와 동일)
+# taker : 실제 체결 데이터의 시장가 매수량(taker_buy_volume) 사용
+DELTA_MODE = sys.argv[3] if len(sys.argv) > 3 else "candle"
 EVAL_START = pd.Timestamp("2026-08-01", tz="UTC")
 FEE = 0.001  # round trip (taker 0.05% x 2)
 
@@ -18,7 +21,7 @@ for f in sorted(glob.glob(f"{DATA}/*.zip")):
         frames.append(pd.read_csv(z.open(z.namelist()[0])))
 m1 = pd.concat(frames)
 m1["t"] = pd.to_datetime(m1["open_time"], unit="ms", utc=True)
-m1 = m1.set_index("t")[["open", "high", "low", "close", "volume"]].astype(float)
+m1 = m1.set_index("t")[["open", "high", "low", "close", "volume", "taker_buy_volume"]].astype(float)
 m1 = m1[~m1.index.duplicated()].sort_index()
 print("1m bars:", len(m1), m1.index[0], "→", m1.index[-1])
 
@@ -30,7 +33,10 @@ def ema(s, n):
     return s.ewm(span=n, adjust=False, min_periods=n).mean()
 
 # 1m sub-bar up/down volume (Pine: c>o → up, c<o → down, else half/half)
-sub_up = np.where(m1.close > m1.open, m1.volume, np.where(m1.close < m1.open, 0, m1.volume / 2))
+if DELTA_MODE == "taker":
+    sub_up = m1.taker_buy_volume.to_numpy()
+else:
+    sub_up = np.where(m1.close > m1.open, m1.volume, np.where(m1.close < m1.open, 0, m1.volume / 2))
 m1["upv"] = sub_up
 m1["dnv"] = m1.volume - sub_up
 
@@ -186,7 +192,7 @@ for chart_rule, horizons, step in (
     rawL, rawS, isAbs, isBig = diamonds(df)
     maxbars = horizons[-1][1]
     base = baseline(df, maxbars, step)
-    P(f"## 차트 {chart_rule}  (평가 {EVAL_START.date()} ~ {df.index[-1].date()})")
+    P(f"## 차트 {chart_rule}  [방향 판단: {DELTA_MODE}]  (평가 {EVAL_START.date()} ~ {df.index[-1].date()})")
     P(f"기준선(아무 때나 진입) ATR 1:1 승률 — 롱 {base['롱']:.1%}, 숏 {base['숏']:.1%}")
     allT = np.ones(len(df), bool)
     variants = [("다이아만", allT, allT)]
